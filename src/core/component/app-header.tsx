@@ -31,10 +31,11 @@ const links = [
 const pages = [
     { label: "Privacy", href: "/about/privacy" },
     { label: "Cookies", href: "/about/cookies" },
+    { label: "Roadmap", href: "/about/roadmap" },
 ];
 // Brand marks as the brands draw them (Simple Icons), not outlines
 const social = [
-    { label: "Bible Game on Discord", href: "https://discord.gg/6ZJYbQcph5", icon: SiDiscord },
+    { label: "Bible Game on Discord", href: "https://discord.gg/9ws9krq6u8", icon: SiDiscord },
     { label: "Bible Game on GitHub", href: "https://github.com/bible-game", icon: SiGithub },
 ];
 
