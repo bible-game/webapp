@@ -1,5 +1,6 @@
 "use client"
 
+import { firstRound, useDesktopNote } from "@/app/play/[game]/desktop-note";
 import Summary from "@/app/play/[game]/summary";
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
@@ -84,6 +85,8 @@ export default function Game(props: any) {
     // what the guesses so far exclude; the whole map comes back once the game is over
     const excluded = useMemo(() => playing && !landing ? ruledOut(testaments, guesses, passage?.book) : new Map<string, string>(),
         [testaments, guesses, playing, passage?.book, landing]);
+    // a new player's first round on desktop: the note in the calendar's place, until they zoom or guess (desktop-note.tsx)
+    const newcomer = useDesktopNote(mounted && !landing && !demo && playing && firstRound(!!props.info || !!props.known), guesses.length);
 
     useEffect(() => {
         if (confetti) setConfetti(false);
@@ -297,7 +300,8 @@ export default function Game(props: any) {
             <div data-game-ready data-round={playing ? "playing" : "over"} data-guesses={guesses.length} data-rooms-opening={opening ? "" : undefined} className="play-ui fixed inset-0 z-0 flex h-[100dvh] flex-col overflow-hidden bg-transparent pt-[env(safe-area-inset-top)] text-play-text">
                 {/* The header spans the window, its menu and stars in the corners, always wider than the map; the clue and
                     the action bar keep to the page width; the map between them fills the screen */}
-                <div data-play-part="header" className="w-full shrink-0"><Header info={props.info} date={props.game}/></div>
+                <div data-play-part="header" className="w-full shrink-0"><Header info={props.info} date={props.game}
+                    newcomer={newcomer}/></div>
                 <div className="mx-auto flex w-full max-w-page shrink-0 flex-col">
                     {/* a room for the clue and the guesses: on the landing it gives its height to the map, and opens again on
                         Play (tutorial.sass, home/landing.sass) */}
