@@ -53,7 +53,7 @@ const Help = ({ children, placement = "top-start" }: { children: React.ReactElem
                         Tutorial<ArrowRightIcon aria-hidden="true" className="size-[14px] transition-transform group-hover:translate-x-0.5" strokeWidth={2}/>
                     </button>
                 </div>
-                <p>Each day, one chapter of the Bible is chosen and given a clue. Can you find it?</p>
+                <p>Each day, one chapter of the Bible is chosen and summarised. Can you find it?</p>
                 <p>Tap the map to pick a chapter, then guess. You have five guesses.</p>
                 <p className="text-play-muted">Each guess shows how many verses away the answer is, and in which direction. Its colour says how close that is:</p>
                 <ul className="grid gap-2">

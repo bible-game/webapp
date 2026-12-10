@@ -10,7 +10,7 @@ export const PRACTICE = {
     date: "2025-04-15",
     book: "Psalms",
     chapter: "127",
-    summary: "A quiver full of arrows",
+    summary: "God gives both the house and the children",
     verses: 5,
 };
 
