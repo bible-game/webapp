@@ -10,7 +10,7 @@ import "@/app/play/[game]/tutorial/tutorial.sass";
 
 /** Set once this device's player has zoomed the map themselves: the zoom note has taught its gesture, for good */
 const ZOOMED = "map-zoomed";
-const hasZoomed = () => { try { return localStorage.getItem(ZOOMED) === "1"; } catch { return false; } };
+export const hasZoomed = () => { try { return localStorage.getItem(ZOOMED) === "1"; } catch { return false; } };
 const rememberZoom = () => { try { localStorage.setItem(ZOOMED, "1"); } catch { /* it shows again next visit */ } };
 
 /** A chapter as the reader says it: Psalms' chapters are each a psalm */

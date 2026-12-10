@@ -95,6 +95,8 @@ function serifFont(): string {
     return family ? `${family}, ${FALLBACK_SERIF}` : FALLBACK_SERIF;
 }
 
+/** Whether zooming far into a chapter reveals its verses. Off: the reader still reports zoom, but loads and draws no text */
+const SHOW_CHAPTER_TEXT = false;
 /** Chapter text appears once the map is zoomed to 12.5× its whole-map overview */
 const TEXT_ZOOM = 12.5;
 
@@ -300,7 +302,7 @@ const BibleGridmap = (props: GridmapProps) => {
 
         // zoomed in far enough, the prime book's chapters become readable, paged passages
         const removeReader = installChapterReader(gridmap.current, {
-            revealContent: true,
+            revealContent: SHOW_CHAPTER_TEXT,
             getRevealZoom: () => TEXT_ZOOM,
             loadChapter: chapterLoader(() => translation.current),
             requestIntervalMs: 2100,
