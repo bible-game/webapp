@@ -10,7 +10,7 @@ export const PRACTICE = {
     date: "2025-04-15",
     book: "Psalms",
     chapter: "127",
-    summary: "Depend on Yahweh for true success",
+    summary: "A quiver full of arrows",
     verses: 5,
 };
 

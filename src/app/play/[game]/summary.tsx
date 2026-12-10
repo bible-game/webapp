@@ -84,7 +84,7 @@ const Summary = (props: any) => {
             <Guesses guesses={guesses} answer={!props.playing && !won ? props.passage : undefined}/>
 
             {expanded ?
-                <button type="button" aria-label="Close summary" onClick={() => setExpanded(false)}
+                <button type="button" aria-label="Close clue" onClick={() => setExpanded(false)}
                         className="absolute inset-x-0 top-0 flex flex-col items-center rounded-b-lg border-b border-play-line bg-play-sheet backdrop-blur-xl px-6 pb-4 pt-1 shadow-[0_16px_32px_rgba(0,0,0,0.6)]">
                     <p className={text} style={{ fontSize: size }}>{props.passage.summary}</p>
                     <ChevronDownIcon className="mt-1 size-4 rotate-180 text-play-faint" aria-hidden="true"/>

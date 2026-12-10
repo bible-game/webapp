@@ -12,7 +12,7 @@ import "@/app/play/[game]/tutorial/tutorial.sass";
  */
 type Step = { id: string; text: string; next: string; demo?: boolean };
 const STEPS: Step[] = [
-    { id: "clue", text: "Each day a chapter is summarised", next: "Next" },
+    { id: "clue", text: "Each day a chapter gets a clue", next: "Next" },
     { id: "map", text: "Every square is a chapter of the Bible", next: "Next" },
     { id: "guesses", text: "You have 5 guesses, each pointing you closer", next: "Play", demo: true },
 ];
