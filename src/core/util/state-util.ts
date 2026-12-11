@@ -2,7 +2,7 @@
 
 import { GameState } from "@/core/model/state/game-state";
 import { StorageUtil } from "@/core/util/storage-util";
-import { ReviewState } from "@/core/model/state/review-state";
+import { byStudy, ReviewState, reviewKey, studyOf } from "@/core/model/state/review-state";
 import getReadKey, { ReadState } from "@/core/model/state/read-state";
 import { isSyncPending } from "@/core/util/sync-cookie";
 
@@ -43,6 +43,29 @@ export class StateUtil {
 
         return allReviews.get(passageKey)
             ?? { date: '', answers: [], ordering: [], stars: 0, passageKey }
+    }
+
+    /** A chapter's attempts, one per study done, by study number */
+    static getAttempts(passageKey: string): ReviewState[] {
+        return Array.from(this.getAllReviews().values())
+            .filter((r) => r.passageKey === passageKey && r.answers?.length)
+            .sort((a, b) => studyOf(a) - studyOf(b));
+    }
+
+    /** Each studied chapter's attempts, first to latest */
+    static getAttemptsByChapter(): Map<string, ReviewState[]> {
+        const byChapter = new Map<string, ReviewState[]>();
+        for (const r of this.getAllReviews().values()) {
+            if (!r.answers?.length) continue;
+            byChapter.set(r.passageKey, [...(byChapter.get(r.passageKey) ?? []), r]);
+        }
+        byChapter.forEach((attempts) => attempts.sort((a, b) => studyOf(a) - studyOf(b)));
+        return byChapter;
+    }
+
+    /** Every study done, one attempt each, whose stars add up */
+    static getStudyReviews(): ReviewState[] {
+        return Array.from(this.getAttemptsByChapter().values()).flatMap((a) => [...byStudy(a).values()]);
     }
 
     /** Gets the read-state for a given passage */
@@ -172,19 +195,10 @@ export class StateUtil {
         StorageUtil.save('reads', Array.from(allReads.entries()));
     }
 
-    /** Sets the review-state for a given passage */
+    /** Saves an attempt at one of a chapter's studies, alongside those at its others */
     static setReview(state: ReviewState): void {
         const allReviews = this.getAllReviews();
-
-        const thisReview = this.getReview(state.passageKey);
-        thisReview.stars = state.stars;
-        thisReview.ordering = state.ordering;
-        thisReview.summary = state.summary;
-        thisReview.pointsCovered = state.pointsCovered;
-        thisReview.gradingResult = state.gradingResult;
-        thisReview.answers = state.answers;
-        thisReview.date = state.date;
-        allReviews.set(state.passageKey, thisReview);
+        allReviews.set(reviewKey(state), { ...state });
 
         StorageUtil.save('reviews', Array.from(allReviews.entries()));
     }

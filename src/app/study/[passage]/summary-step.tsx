@@ -16,7 +16,7 @@ type Check = { text: string; covered: number[] };
  * Checks a summary against its key points after each pause in typing, keeping the last result on screen
  * while the player types on. `check` runs one straight away, for submitting.
  */
-export function useSummaryCheck(passage: string, text: string, enabled: boolean) {
+export function useSummaryCheck(passage: string, text: string, enabled: boolean, version = 1) {
     const [last, setLast] = useState<Check>({ text: '', covered: [] });
     const [checking, setChecking] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -32,7 +32,7 @@ export function useSummaryCheck(passage: string, text: string, enabled: boolean)
         const id = ++latest.current;
         setChecking(true);
         try {
-            const covered = await checkSummary(passage, value);
+            const covered = await checkSummary(passage, value, version);
             if (id === latest.current) { setLast({ text: value, covered }); setFailed(false); }
             return covered;
         } catch {
@@ -41,7 +41,7 @@ export function useSummaryCheck(passage: string, text: string, enabled: boolean)
         } finally {
             if (id === latest.current) setChecking(false);
         }
-    }, [passage]);
+    }, [passage, version]);
 
     useEffect(() => {
         if (!enabled) return;

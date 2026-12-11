@@ -8,7 +8,8 @@ import { getReviewState } from "@/core/action/state/get-state-review";
 import { ReviewState } from "@/core/model/state/review-state";
 import { cookies } from "next/headers";
 
-export default async function Study() {
+export default async function Study({ searchParams }: { searchParams: Promise<{ chapter?: string }> }) {
+    const { chapter } = await searchParams;
     let _ = cookies();
 
     let info: UserInfo | undefined;
@@ -22,7 +23,7 @@ export default async function Study() {
         <div className="min-h-dvh">
             <Menu info={info}/>
             <main className="app-page">
-                <StudyHome state={state}/>
+                <StudyHome state={state} chapter={chapter}/>
             </main>
         </div>
     );

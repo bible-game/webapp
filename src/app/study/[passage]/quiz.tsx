@@ -25,6 +25,8 @@ type Props = {
     study: Study;
     title: string;
     loggedIn: boolean;
+    /** Which attempt at the chapter this is: the study's number, as each study is taken once */
+    attempt: number;
     onSubmit: (review: ReviewState) => void;
 };
 
@@ -32,7 +34,7 @@ type Props = {
  * The study, one step at a time: three questions, the chapter's events to place in order, then a short summary
  * @since 8th October 2026
  */
-export default function Quiz({ passage, study, title, loggedIn, onSubmit }: Props) {
+export default function Quiz({ passage, study, title, loggedIn, attempt, onSubmit }: Props) {
     const questions = study.questions.slice(0, QUESTION_COUNT);
     const events = study.events ?? [];
     const points = study.points ?? [];
@@ -50,7 +52,7 @@ export default function Quiz({ passage, study, title, loggedIn, onSubmit }: Prop
     const [submitting, setSubmitting] = useState(false);
     // The passage, shown in place of the question while the player reads it
     const [reading, setReading] = useState(false);
-    const summaryCheck = useSummaryCheck(passage, summary, hasSummary && step === summaryStep);
+    const summaryCheck = useSummaryCheck(passage, summary, hasSummary && step === summaryStep, study.version ?? 1);
     const reduced = useReducedMotion();
     const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -102,6 +104,8 @@ export default function Quiz({ passage, study, title, loggedIn, onSubmit }: Prop
             pointsCovered: hasSummary ? covered : undefined,
             passageKey: passage,
             date: moment(new Date()).format(REVIEW_DATE_FORMAT),
+            attempt,
+            version: study.version ?? 1,
         };
 
         if (loggedIn) post(`${process.env.SVC_USER}/state/review`, review);

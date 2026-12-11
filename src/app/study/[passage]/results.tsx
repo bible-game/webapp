@@ -2,11 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { BookOpenIcon, CheckCircle2, StarIcon, XCircle } from 'lucide-react';
+import { BookOpenIcon, CheckCircle2, ListIcon, StarIcon, XCircle } from 'lucide-react';
 import { Star } from '@/app/play/[game]/star';
 import { Study } from '@/core/action/study/get-study';
 import { ReviewState } from '@/core/model/state/review-state';
-import { ordinal, parseReviewDate, QUESTION_COUNT, rightOrder } from '@/app/study/study-util';
+import { ordinal, parseReviewDate, ORIGINAL, QUESTION_COUNT, rightOrder, studyName } from '@/app/study/study-util';
 import { LETTERS, optionsOf } from '@/app/study/[passage]/quiz';
 import { PointDots } from '@/app/study/[passage]/summary-step';
 
@@ -14,7 +14,9 @@ const MAX_STARS = 5;
 
 type Props = {
     passage: string;
+    /** The attempt whose result is shown */
     review: ReviewState;
+    /** The study it was at */
     study?: Study;
     title: string;
 };
@@ -79,6 +81,8 @@ const scoreTone = (score: number) => score > 60 ? 'var(--ui-text)' : score > 40 
  * @since 8th October 2026
  */
 export default function Results({ passage, review, study, title }: Props) {
+    // A review with no study number is from before 1.2.4, at the chapter's original study
+    const version = review.version ?? ORIGINAL;
     // Older studies asked four questions and newer ones three: show as many as this review answered
     const questions = (study?.questions ?? []).slice(0, review.answers.length || QUESTION_COUNT);
     const date = parseReviewDate(review.date);
@@ -105,11 +109,10 @@ export default function Results({ passage, review, study, title }: Props) {
                             : <StarIcon key={i} aria-hidden className="size-6 text-ui-faint" strokeWidth={1.5} />)}
                     </span>
                 </div>
-                {date ? (
-                    <p className="mt-1 text-[14px] text-ui-muted">
-                        Completed on {date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
-                    </p>
-                ) : null}
+                <p className="mt-1 text-[14px] text-ui-muted">
+                    {studyName(version)}
+                    {date ? <> – completed on {date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</> : null}
+                </p>
             </header>
 
             <section aria-labelledby="review" className="-mx-4 rounded-t-3xl bg-ui-surface px-4 pb-8 pt-6 sm:mx-0 sm:rounded-3xl sm:px-6">
@@ -226,7 +229,10 @@ export default function Results({ passage, review, study, title }: Props) {
                     <Link href={`/read/${passage}`} className="ui-button min-w-0">
                         <BookOpenIcon className="size-4 shrink-0" /><span className="truncate">Read {title}</span>
                     </Link>
-                    <Link href="/study" className="ui-button reader-primary">All studies</Link>
+                    {/* the chapter's studies, where the next can be taken */}
+                    <Link href={`/study?chapter=${passage}`} className="ui-button">
+                        <ListIcon className="size-4 shrink-0" />All studies
+                    </Link>
                 </div>
             </section>
         </div>

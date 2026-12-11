@@ -11,7 +11,8 @@ export async function postFeedback(passageKey: string, feedback: "positive" | "n
         body: JSON.stringify({passageKey: key, feedback: feedback.toUpperCase(), promptType: ctx, comment: comment}) 
     });
 
-    return response.json();
+    // A refusal still says why, as JSON; anything else is a plain failure
+    return response.json().catch(() => ({ success: false }));
 }
 
 // {

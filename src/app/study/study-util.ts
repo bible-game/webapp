@@ -107,3 +107,30 @@ export function ordinal(n: number) {
     const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
     return `${n}${suffix}`;
 }
+
+/** The most studies a chapter can have */
+export const MAX_VERSIONS = 10;
+
+/**
+ * The version of a chapter's original study, from before 1.2.4: retired, so it's never taken again, but the players
+ * who did it can still look back at their result
+ */
+export const ORIGINAL = 0;
+
+/** A study's name, as players see it: "Study 2", or "Original study" */
+export function studyName(version: number): string {
+    return version === ORIGINAL ? 'Original study' : `Study ${version}`;
+}
+
+/**
+ * The study a player goes to next in a chapter: the first written that they haven't done; else, once they've done all
+ * written so far, a new one to write (unless the chapter has the most it can); else none
+ */
+export function nextStudy(existing: number[], done: number[], max = MAX_VERSIONS): { version: number, isNew: boolean } | undefined {
+    // a chapter's original study is retired: never one to take, whether done or not
+    const current = existing.filter((v) => v !== ORIGINAL);
+    const unfinished = current.find((v) => !done.includes(v));
+    if (unfinished !== undefined) return { version: unfinished, isNew: false };
+    const next = Math.max(0, ...current) + 1;
+    return next <= max ? { version: next, isNew: true } : undefined;
+}

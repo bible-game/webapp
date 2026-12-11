@@ -6,10 +6,10 @@ import Spinner from "@/app/study/spinner";
 import AppHeader from "@/core/component/app-header";
 import CannonConfettiCanvas from "@/core/component/confetti";
 import { useDivisionAccent } from "@/core/hook/use-division-accent";
-import { getStudy, Study } from "@/core/action/study/get-study";
-import { ReviewState } from "@/core/model/state/review-state";
+import { getStudy, getStudyVersions, Study } from "@/core/action/study/get-study";
+import { byStudy, ReviewState, studyOf } from "@/core/model/state/review-state";
 import { StateUtil } from "@/core/util/state-util";
-import { parseStudyKey } from "@/app/study/study-util";
+import { nextStudy, ORIGINAL, parseStudyKey } from "@/app/study/study-util";
 import Quiz from "@/app/study/[passage]/quiz";
 import Results from "@/app/study/[passage]/results";
 import GroundWindow from "@/core/component/ground-window";
@@ -21,39 +21,73 @@ import GroundWindow from "@/core/component/ground-window";
 const WRITING_AFTER_MS = 1500;
 
 /**
- * A study: the quiz until it's submitted, then your result
+ * One of a chapter's studies: the quiz until it's done, then your result. Asked for by number (from the chapter's list
+ * of studies), or else the next you haven't done, which is written on the spot once you've done every one so far
  * @since 10th July 2025
  */
-export default function StudyContent(props: { passage: string; state?: Map<string, ReviewState>; info?: any }) {
+export default function StudyContent(props: { passage: string; study?: number; state?: Map<string, ReviewState>; info?: any }) {
     const { book, chapter } = parseStudyKey(props.passage);
     const title = book ? `${book.name} ${chapter}` : props.passage.replace(/[a-z](?=\d)|\d(?=[a-z])/gi, "$& ");
     useDivisionAccent(book);
 
-    const [study, setStudy] = useState<Study | undefined>();
-    const [failed, setFailed] = useState(false);
-    const [review, setReview] = useState<ReviewState | undefined>();
+    const [attempts, setAttempts] = useState<ReviewState[]>([]);
+    // The attempt whose result is shown, or the new attempt being taken (its number and the study version it's at)
+    const [viewing, setViewing] = useState(0);
+    const [taking, setTaking] = useState<{ attempt: number, version: number } | undefined>();
+    const [studies, setStudies] = useState<Record<number, Study>>({});
+    // Why the study couldn't load: true for no reason worth telling, or the service's message
+    const [failed, setFailed] = useState<boolean | string>(false);
     const [ready, setReady] = useState(false);
     const [confetti, setConfetti] = useState(false);
     const [writing, setWriting] = useState(false);
     const reducedMotion = useReducedMotion();
 
-    // A submitted study (answers saved, here or on the account) opens on its result
+    // A study done (here or on the account) opens on its result, one not done on its quiz; with none asked for, the next
+    // not done opens, or where every study the chapter can have is done, the latest result
     useEffect(() => {
         if (props.state) StateUtil.setAllReviews(props.state as any);
-        const saved = StateUtil.getReview(props.passage);
-        setReview(saved.answers?.length ? saved : undefined);
-        setReady(true);
-    }, [props.passage, props.state]);
+        const saved = StateUtil.getAttempts(props.passage);
+        const done = byStudy(saved);
+        let live = true;
+
+        const open = (version: number | undefined) => {
+            if (!live) return;
+            setAttempts(saved);
+            const review = version !== undefined ? done.get(version) : saved[saved.length - 1];
+            setViewing(review ? saved.indexOf(review) : saved.length - 1);
+            // a study is taken once, so its attempt is numbered by it
+            setTaking(review ? undefined : { attempt: version ?? 1, version: version ?? 1 });
+            // so a reload, or coming back, lands on this same study
+            if (version !== undefined && version !== props.study) window.history.replaceState(null, "", `?study=${version}`);
+            setReady(true);
+        };
+
+        // a chapter's original study is retired: it opens only for a player looking back at their result
+        if (props.study !== undefined && (props.study !== ORIGINAL || done.has(ORIGINAL))) open(props.study);
+        else getStudyVersions(props.passage)
+            .catch(() => undefined)
+            // not knowing which exist, the next after those done is asked for, and written if need be
+            .then((found) => open(nextStudy(found?.versions ?? [...done.keys()], [...done.keys()], found?.max)?.version));
+        return () => { live = false; };
+    }, [props.passage, props.study, props.state]);
+
+    // The study version on screen: the one being taken, or the one the attempt shown was at
+    const version = taking?.version ?? (attempts[viewing] ? studyOf(attempts[viewing]) : 1);
+    const study = studies[version];
 
     useEffect(() => {
+        if (!ready || studies[version]) return;
         // Only a study no one has opened yet is slow to load, as it's written on the spot: say so once it's clearly that
+        setFailed(false);
         const slow = setTimeout(() => setWriting(true), WRITING_AFTER_MS);
-        getStudy(props.passage)
-            .then((response: Study) => response?.questions?.length ? setStudy(response) : setFailed(true))
+        getStudy(props.passage, version)
+            .then((response: Study & { busy?: string }) => response?.questions?.length
+                ? setStudies((all) => ({ ...all, [version]: response }))
+                : setFailed(response?.busy ?? true))
             .catch(() => setFailed(true))
             .finally(() => { clearTimeout(slow); setWriting(false); });
         return () => clearTimeout(slow);
-    }, [props.passage]);
+    }, [props.passage, version, ready, studies]);
 
     useEffect(() => {
         if (!confetti) return;
@@ -64,7 +98,9 @@ export default function StudyContent(props: { passage: string; state?: Map<strin
 
     function onSubmit(next: ReviewState) {
         if (next.stars > 0) setConfetti(true);
-        setReview(next);
+        setAttempts([...attempts, next]);
+        setViewing(attempts.length);
+        setTaking(undefined);
         window.scrollTo({ top: 0 });
     }
 
@@ -83,11 +119,11 @@ export default function StudyContent(props: { passage: string; state?: Map<strin
 
             <main className="app-page">
                 <div>
-                    {!ready ? null : review ? (
-                        <Results passage={props.passage} review={review} study={study} title={title} />
+                    {!ready ? null : !taking && attempts[viewing] ? (
+                        <Results passage={props.passage} review={attempts[viewing]} study={study} title={title} />
                     ) : failed ? (
                         <div role="alert" className="flex flex-col items-start gap-3 py-8 text-ui-muted">
-                            <p>Unable to load this study.</p>
+                            <p>{typeof failed === "string" ? failed : "Unable to load this study."}</p>
                             <button type="button" className="ui-button" onClick={() => window.location.reload()}>Try again</button>
                         </div>
                     ) : !study ? (
@@ -100,16 +136,16 @@ export default function StudyContent(props: { passage: string; state?: Map<strin
                             </li>
                             {writing && (
                                 <>
-                                    <li><Spinner className="text-[0.8em]" />Generating questions for {title}</li>
+                                    <li><Spinner className="text-[0.8em]" />Generating {version > 1 ? 'fresh ' : ''}questions for {title}</li>
                                     <li className="pl-[calc(22px*0.8+12px)] font-sans text-[15px] font-normal text-ui-muted [animation-delay:700ms]">
-                                        You’re the first person to do this study
+                                        {version > 1 ? `You’re the first person to take study ${version}` : 'You’re the first person to do this study'}
                                     </li>
                                 </>
                             )}
                         </ol>
                     ) : (
-                        <Quiz passage={props.passage} study={study} title={title} loggedIn={!!props.state}
-                              onSubmit={onSubmit} />
+                        <Quiz key={`${taking?.attempt}`} passage={props.passage} study={study} title={title}
+                              loggedIn={!!props.state} attempt={taking?.attempt ?? 1} onSubmit={onSubmit} />
                     )}
                 </div>
             </main>

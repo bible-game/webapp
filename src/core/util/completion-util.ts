@@ -18,7 +18,8 @@ export class CompletionUtil {
         for (const state of StateUtil.getAllGames().values())
             stars += state.stars;
 
-        for (const state of StateUtil.getAllReviews().values())
+        // every study done counts, each once
+        for (const state of StateUtil.getStudyReviews())
             stars += state.stars;
 
         return stars;
