@@ -155,7 +155,7 @@ const Heatmap = (props: Readonly<Props>) => {
                                                                         <span className={chapterPct > 0 && !isChapterExpanded ? "text-ui-bg" : "text-ui-text"}>{idx + 1}</span>
                                                                         {isChapterExpanded && (
                                                                             <span className="text-ui-muted text-[9px]">
-                                                                                &mdash; {chapter.verses.length} verses &middot; {Math.round(chapterPct * 100)}%
+                                                                                &mdash; {chapter.verses.length} verses &ndash; {Math.round(chapterPct * 100)}%
                                                                             </span>
                                                                         )}
                                                                     </button>

@@ -25,7 +25,7 @@ const iconButton = "h-11 w-11 min-w-0 rounded-lg bg-transparent p-0 text-ui-text
 const links = [
     { label: "Play", detail: "Build a mental map of scripture", href: "/play/today", prefix: "/play", icon: PlayIcon },
     { label: "Read", detail: "Record your Bible reading", href: "/read", prefix: "/read", icon: BookOpenIcon },
-    { label: "Study", detail: "Dive deeper into passage", href: "/study", prefix: "/study", icon: LightbulbIcon },
+    { label: "Study", detail: "Dive deeper into passages", href: "/study", prefix: "/study", icon: LightbulbIcon },
     { label: "Statistics", detail: "Track your scores over time", href: "/stats", prefix: "/stats", icon: ChartColumnIcon },
 ];
 const pages = [

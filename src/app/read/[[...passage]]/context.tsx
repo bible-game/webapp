@@ -56,7 +56,8 @@ const Context = (props: any) => {
                 toast.success("Thank you for your feedback!");
             } else {
                 console.log(response);
-                toast.error("Uh oh! something went wrong.");
+                // the service says why where it can, e.g. feedback switched off
+                toast.error(response?.error ?? "Uh oh! something went wrong.");
             }
         });
     }
@@ -73,7 +74,8 @@ const Context = (props: any) => {
                 toast.success("Thank you for your feedback!");
             } else {
                 console.log(response);
-                toast.error("Uh oh! something went wrong.");
+                // the service says why where it can, e.g. feedback switched off
+                toast.error(response?.error ?? "Uh oh! something went wrong.");
             }
         });
         updateModalOpen(false);
