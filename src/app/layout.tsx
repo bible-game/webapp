@@ -20,7 +20,7 @@ const description = "Explore the Bible with a daily passage-guessing game.";
 
 export const metadata: Metadata = {
     metadataBase: new URL("https://bible.game"),
-    title: { default: "Bible Game", template: "%s · Bible Game" },
+    title: { default: "Bible Game", template: "%s – Bible Game" },
     description,
     openGraph: { title: "Bible Game", description, url: "/", siteName: "Bible Game", type: "website" },
     twitter: { card: "summary_large_image", title: "Bible Game", description },

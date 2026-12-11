@@ -474,13 +474,14 @@ body
   transition: border-color 150ms, background 150ms, box-shadow 150ms
   &:hover
     background: var(--ui-raised)
+  // round, as the numbers on the events are
   .badge
     display: grid
     width: 32px
     height: 32px
     flex-shrink: 0
     place-items: center
-    border-radius: 8px
+    border-radius: 50%
     background: var(--ui-raised)
     font-size: 13px
     font-weight: 600
@@ -502,6 +503,181 @@ body
   &[data-result="wrong"]
     --result: var(--ui-error)
     color: var(--ui-muted)
+
+// Study results: on a misplaced event the left number is still the right place, so it stays plain, leaving the red to
+// the player's own number on the right
+.study-option[data-result="wrong"] .badge.place
+  background: transparent
+  box-shadow: inset 0 0 0 1px var(--ui-line)
+  color: var(--ui-text)
+
+// Study results: where the player put a misplaced event, as a small round number in the error red
+.study-yours
+  display: flex
+  flex-shrink: 0
+  align-items: center
+  gap: 6px
+  font-size: 12px
+  color: var(--ui-muted)
+  b
+    display: grid
+    width: 24px
+    height: 24px
+    place-items: center
+    border-radius: 50%
+    background: color-mix(in srgb, var(--ui-error) 14%, transparent)
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-error) 55%, transparent)
+    color: var(--ui-error)
+    font-weight: 600
+    font-variant-numeric: tabular-nums
+
+// Study: the chapter's events, tapped in the order they happened. They look like the answer options; a numbered
+// event shows its number in a filled round badge, and moves up into the player's order. The list shares the room above the footer
+// among its panels (--event-h), and steps down to a compact or tight style where the text needs it, so it never
+// needs scrolling on a phone
+.study-events
+  --gap: 12px
+  --pad: 10px
+  display: grid
+  gap: var(--gap)
+  &[data-fit="compact"]
+    --gap: 8px
+    --pad: 6px
+    .study-event
+      font-size: 14px
+      line-height: 1.3
+  &[data-fit="tight"]
+    --gap: 6px
+    --pad: 4px
+    margin-top: 8px
+    .study-event
+      font-size: 13px
+      line-height: 1.25
+.study-option.study-event
+  min-height: var(--event-h, 56px)
+  padding-top: var(--pad)
+  padding-bottom: var(--pad)
+  // an empty badge until the event is numbered
+  .badge
+    background: transparent
+    box-shadow: inset 0 0 0 1px var(--reader-line)
+  // numbered: only the badge changes, filled with the number in the accent, as on the primary button
+  &[data-placed] .badge
+    background: var(--reader-solid)
+    box-shadow: none
+    color: var(--reader-on-accent)
+  &:focus-visible
+    outline: 2px solid var(--reader-accent)
+    outline-offset: 2px
+
+// Study: the passage, read in place of the question; a little room after each raised verse number, which Read
+// doesn't need with its lit verses to set them apart
+.study-passage
+  sup
+    margin-right: 3px
+    margin-left: 1px
+
+// Study: a spinner as strong as the text beside it: a full ring, faint, with a solid quarter turning round it
+.study-spinner
+  display: inline-block
+  width: 1em
+  height: 1em
+  flex-shrink: 0
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent)
+  border-top-color: currentColor
+  border-radius: 50%
+  animation: study-spin 0.8s linear infinite
+  @media (prefers-reduced-motion: reduce)
+    animation-duration: 2.4s
+
+@keyframes study-spin
+  to
+    transform: rotate(360deg)
+
+// Study: while a study loads, a short log of what's happening, each line fading in below the last
+.study-loading
+  li
+    display: flex
+    align-items: flex-start
+    gap: 12px
+    animation: study-line-in 300ms ease-out both
+    @media (prefers-reduced-motion: reduce)
+      animation: none
+  // level with the first line, however many the text takes: the spinner is 0.8 of the text, the line 1.3 of it
+  .study-spinner
+    margin-top: calc((1.3em / 0.8 - 1em) / 2)
+  // a line that's been passed steps back, as on a log
+  li[data-done]
+    color: var(--ui-muted)
+
+@keyframes study-line-in
+  from
+    opacity: 0
+    transform: translateY(4px)
+
+// Study: the summary's key points as three marks, and the clue towards the next
+.study-dots
+  display: inline-flex
+  gap: 4px
+  i
+    width: 12px
+    height: 12px
+    border-radius: 50%
+    background: var(--ui-raised)
+    box-shadow: inset 0 0 0 1px var(--ui-line)
+    transition: background 200ms
+    &[data-on]
+      background: var(--ui-success)
+      box-shadow: none
+  // while the summary is being written, a point newly covered fills in with a small pop and a glow that fades,
+  // staggered when several land at once
+  &.live i[data-on]
+    animation: study-dot-in 600ms cubic-bezier(0.3, 1.5, 0.5, 1) both
+    animation-delay: calc(var(--i, 0) * 120ms)
+    @media (prefers-reduced-motion: reduce)
+      animation: none
+
+@keyframes study-dot-in
+  0%
+    transform: scale(0.4)
+    background: var(--ui-raised)
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-success) 60%, transparent)
+  45%
+    transform: scale(1.3)
+    background: var(--ui-success)
+  100%
+    transform: scale(1)
+    box-shadow: 0 0 0 6px transparent
+.study-clue
+  display: flex
+  align-items: flex-start
+  gap: 10px
+  padding: 12px 14px
+  border-radius: 8px
+  background: var(--ui-raised)
+  color: var(--ui-text)
+  font-size: 15px
+  line-height: 1.45
+  svg
+    margin-top: 3px
+    color: var(--ui-muted)
+  // after a check that leaves points to find, the clue lights up for a moment and settles back: it's pointing the way
+  &[data-flash]
+    animation: study-clue-flash 1400ms ease-out
+    svg
+      animation: study-clue-bulb 1400ms ease-out
+
+@keyframes study-clue-flash
+  0%, 100%
+    background: var(--ui-raised)
+  20%, 45%
+    background: color-mix(in srgb, var(--ui-text) 16%, var(--ui-raised))
+
+@keyframes study-clue-bulb
+  0%, 100%
+    color: var(--ui-muted)
+  20%, 45%
+    color: var(--ui-text)
 
 // Study: a book, as lit glass in its division colour (a 12% tint, a 50% edge, the name in full light)
 .book-chip

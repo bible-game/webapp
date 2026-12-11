@@ -74,7 +74,7 @@ export default function StudyHome(props: { state?: Map<string, ReviewState> }) {
         <div className="study pb-16">
             <header className="page-heading">
                 <h1>Study</h1>
-                <p>Answer four questions and summarise a chapter to earn stars.</p>
+                <p>Answer three questions, place a chapter’s events in order and summarise it to earn stars.</p>
             </header>
 
             {recent.length ? (

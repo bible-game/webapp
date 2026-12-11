@@ -42,7 +42,7 @@ export class StateUtil {
         const allReviews = this.getAllReviews();
 
         return allReviews.get(passageKey)
-            ?? { date: '', answers: [], summary: '', stars: 0, gradingResult: null, passageKey }
+            ?? { date: '', answers: [], ordering: [], stars: 0, passageKey }
     }
 
     /** Gets the read-state for a given passage */
@@ -178,7 +178,9 @@ export class StateUtil {
 
         const thisReview = this.getReview(state.passageKey);
         thisReview.stars = state.stars;
+        thisReview.ordering = state.ordering;
         thisReview.summary = state.summary;
+        thisReview.pointsCovered = state.pointsCovered;
         thisReview.gradingResult = state.gradingResult;
         thisReview.answers = state.answers;
         thisReview.date = state.date;

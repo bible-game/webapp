@@ -3,26 +3,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import moment from 'moment';
-import TextareaAutosize from 'react-textarea-autosize';
-import { useDebouncedCallback } from 'use-debounce';
-import { ArrowLeftIcon, BookOpenIcon } from 'lucide-react';
-import { Spinner } from '@heroui/react';
-import { gradeSummary } from '@/core/action/study/grade-summary';
+import { ArrowLeftIcon, BookOpenIcon, XIcon } from 'lucide-react';
 import { Question, Study } from '@/core/action/study/get-study';
-import { GradingResult, ReviewState } from '@/core/model/state/review-state';
+import { ReviewState } from '@/core/model/state/review-state';
 import { StateUtil } from '@/core/util/state-util';
 import { post } from '@/core/action/http/post';
-import { REVIEW_DATE_FORMAT } from '@/app/study/study-util';
+import { QUESTION_COUNT, REVIEW_DATE_FORMAT, rightOrder, sameOrder, shuffledOrder, checkable } from '@/app/study/study-util';
 import GroundWindow from "@/core/component/ground-window";
+import Ordering from '@/app/study/[passage]/ordering';
+import SummaryStep, { useSummaryCheck } from '@/app/study/[passage]/summary-step';
+import { PassageText } from '@/app/study/[passage]/passage-viewer';
 
 export const LETTERS = ['A', 'B', 'C'];
 
 /** A question's options, in order */
 export const optionsOf = (q: Question) => [q.optionOne, q.optionTwo, q.optionThree];
-
-/** The summary score's tint: won, amber, or lost, as before */
-/** A grading score as brightness, not hue: green and red belong to the map's regions */
-export const scoreTone = (score: number) => score > 60 ? 'var(--ui-text)' : score > 40 ? 'var(--ui-muted)' : 'var(--ui-faint)';
 
 type Props = {
     /** The study's key, as in its address; reviews are saved under it */
@@ -30,41 +25,44 @@ type Props = {
     study: Study;
     title: string;
     loggedIn: boolean;
-    onPassage: () => void;
     onSubmit: (review: ReviewState) => void;
 };
 
 /**
- * The study, one step at a time: four questions, then a summary (the fifth question)
+ * The study, one step at a time: three questions, the chapter's events to place in order, then a short summary
  * @since 8th October 2026
  */
-export default function Quiz({ passage, study, title, loggedIn, onPassage, onSubmit }: Props) {
-    const questions = study.questions;
-    const steps = questions.length + 1;
+export default function Quiz({ passage, study, title, loggedIn, onSubmit }: Props) {
+    const questions = study.questions.slice(0, QUESTION_COUNT);
+    const events = study.events ?? [];
+    const points = study.points ?? [];
+    const hasOrdering = events.length > 1;
+    const hasSummary = points.length > 0;
+    const orderingStep = hasOrdering ? questions.length : -1;
+    const summaryStep = hasSummary ? questions.length + (hasOrdering ? 1 : 0) : -1;
+    const steps = questions.length + (hasOrdering ? 1 : 0) + (hasSummary ? 1 : 0);
     const [step, setStep] = useState(0);
     const [answers, setAnswers] = useState<string[]>([]);
+    // Events start in a tray, shuffled, and the player places them in order
+    const [pool] = useState<string[]>(() => shuffledOrder(events));
+    const [order, setOrder] = useState<string[]>([]);
     const [summary, setSummary] = useState('');
-    const [grading, setGrading] = useState<GradingResult>(null);
-    const [isGrading, setIsGrading] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    // The passage, shown in place of the question while the player reads it
+    const [reading, setReading] = useState(false);
+    const summaryCheck = useSummaryCheck(passage, summary, hasSummary && step === summaryStep);
     const reduced = useReducedMotion();
     const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-    const onSummary = step === questions.length;
+    const onOrdering = step === orderingStep;
+    const onSummary = step === summaryStep;
+    const isLast = step === steps - 1;
     const question = questions[step];
     const allAnswered = questions.every((_, i) => answers[i]);
 
     useEffect(() => {
         window.scrollTo({ top: 0 });
     }, [step]);
-
-    const grade = useDebouncedCallback((text: string) => {
-        if (!text.trim()) { setGrading(null); setIsGrading(false); return; }
-        setIsGrading(true);
-        gradeSummary(passage, text).then((response) => {
-            setGrading(response);
-            setIsGrading(false);
-        });
-    }, 800);
 
     function choose(option: string) {
         const next = [...answers];
@@ -83,17 +81,27 @@ export default function Quiz({ passage, study, title, loggedIn, onPassage, onSub
         optionRefs.current[nextIndex]?.focus();
     }
 
-    function submit() {
+    async function submit() {
+        setSubmitting(true);
+        // The star is settled on the summary as submitted, so check it again if it changed since the last check
+        let covered = summaryCheck.covered;
+        if (hasSummary && summaryCheck.checkedText !== summary) {
+            covered = checkable(summary) ? (await summaryCheck.check(summary)) ?? covered : [];
+        }
+
         let stars = questions.reduce((acc, q, i) => acc + (answers[i] === q.correct ? 1 : 0), 0);
-        if (grading && grading.score > 60) stars += 1;
+        if (hasOrdering && sameOrder(order, rightOrder(events))) stars += 1;
+        // the summary's star needs every key point
+        if (hasSummary && points.every((_, i) => covered.includes(i))) stars += 1;
 
         const review: ReviewState = {
             stars,
             answers,
+            ordering: hasOrdering ? order : [],
+            summary: hasSummary ? summary.trim() : undefined,
+            pointsCovered: hasSummary ? covered : undefined,
             passageKey: passage,
             date: moment(new Date()).format(REVIEW_DATE_FORMAT),
-            summary,
-            gradingResult: grading || { score: 0, message: '' },
         };
 
         if (loggedIn) post(`${process.env.SVC_USER}/state/review`, review);
@@ -108,7 +116,9 @@ export default function Quiz({ passage, study, title, loggedIn, onPassage, onSub
     const selectedIndex = question ? optionsOf(question).indexOf(answers[step]) : -1;
 
     return (
-        <div className="pb-36">
+        // Room for the fixed footer and a 12px gap, less the page's own 48px bottom padding, so a step that fits
+        // the screen (the events to order) never scrolls
+        <div className="pb-[calc(24px+max(16px,env(safe-area-inset-bottom)))]">
             {/* Progress as a row of ruled cells, like the guess slots: done, current, still to come */}
             <ol aria-hidden className="mb-1 flex gap-1">
                 {Array.from({ length: steps }, (_, i) => (
@@ -118,15 +128,22 @@ export default function Quiz({ passage, study, title, loggedIn, onPassage, onSub
             </ol>
             <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
                 <span className="text-[13px] tabular-nums text-ui-muted">Question {step + 1} of {steps}</span>
-                <button type="button" onClick={onPassage}
+                <button type="button" onClick={() => { setReading(!reading); window.scrollTo({ top: 0 }); }}
                         className="-mr-2 flex min-h-11 items-center gap-2 rounded-lg px-2 text-[13px] text-ui-muted hover:text-ui-text">
-                    <BookOpenIcon className="size-4" />Passage
+                    {reading
+                        ? <><XIcon className="size-4" />Close Passage</>
+                        : <><BookOpenIcon className="size-4" />Open Passage</>}
                 </button>
             </div>
 
             <AnimatePresence mode="wait" initial={false}>
-                <motion.section key={step} {...motionProps} aria-live="polite">
-                    {!onSummary ? (
+                <motion.section key={reading ? 'passage' : step} {...motionProps} aria-live="polite">
+                    {reading ? (
+                        <PassageText title={title} />
+                    ) : onSummary ? (
+                        <SummaryStep title={title} points={points} text={summary} onText={setSummary}
+                                     covered={summaryCheck.covered} checking={summaryCheck.checking} failed={summaryCheck.failed} />
+                    ) : !onOrdering ? (
                         <>
                             <h2 id={`q-${step}`} className="mb-8 font-condensed text-[24px] font-medium leading-[1.3] text-pretty">
                                 {question.content}
@@ -150,31 +167,12 @@ export default function Quiz({ passage, study, title, loggedIn, onPassage, onSub
                         </>
                     ) : (
                         <>
-                            <h2 id="summary-label" className="mb-2 font-condensed text-[24px] font-medium leading-[1.3] text-pretty">
-                                Summarise {title} in your own words
+                            <h2 id="ordering-label" className="mb-2 font-condensed text-[24px] font-medium leading-[1.3] text-pretty [@media(max-height:600px)]:text-[20px]">
+                                {/* "Click" with a mouse, "Tap" on a touch screen: chosen by CSS, so it renders the same on the server */}
+                                <span className="[@media(pointer:fine)]:hidden">Tap</span>
+                                <span className="hidden [@media(pointer:fine)]:inline">Click</span> to order these events from {title}
                             </h2>
-                            <p className="mb-6 text-[14px] text-ui-muted">A summary that captures the chapter earns a fifth star.</p>
-                            <TextareaAutosize
-                                value={summary}
-                                onChange={(e) => { setSummary(e.target.value); grade(e.target.value); }}
-                                minRows={6}
-                                aria-labelledby="summary-label"
-                                className="reader-field w-full py-3 text-[16px] leading-[1.6] outline-none"
-                                placeholder="What happens in this chapter, and what does it teach?"
-                            />
-                            <div className="mt-3 min-h-6 text-[13px]" aria-live="polite">
-                                {isGrading ? (
-                                    <span className="flex items-center gap-2 text-ui-muted"><Spinner size="sm" color="default" />Scoring…</span>
-                                ) : grading ? (
-                                    <span className="flex items-start gap-2">
-                                        <span className="shrink-0 rounded px-2 py-0.5 font-semibold tabular-nums"
-                                              style={{ color: scoreTone(grading.score), background: `color-mix(in srgb, ${scoreTone(grading.score)} 14%, transparent)` }}>
-                                            {grading.score}
-                                        </span>
-                                        <span className="text-ui-muted">{grading.message}</span>
-                                    </span>
-                                ) : null}
-                            </div>
+                            <Ordering pool={pool} order={order} labelledBy="ordering-label" onChange={setOrder} />
                         </>
                     )}
                 </motion.section>
@@ -184,20 +182,20 @@ export default function Quiz({ passage, study, title, loggedIn, onPassage, onSub
                 <GroundWindow />
                 <div className="mx-auto flex max-w-page items-center gap-3 px-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-6">
                     {step > 0 ? (
-                        <button type="button" aria-label="Previous question" onClick={() => setStep(step - 1)}
+                        <button type="button" aria-label="Previous question" onClick={() => { setReading(false); setStep(step - 1); }}
                                 className="grid size-12 shrink-0 place-items-center rounded-lg bg-ui-raised text-ui-text hover:bg-ui-line">
                             <ArrowLeftIcon className="size-5" />
                         </button>
                     ) : null}
-                    {onSummary ? (
-                        <button type="button" onClick={submit} disabled={!allAnswered}
+                    {isLast ? (
+                        <button type="button" onClick={submit} disabled={!allAnswered || submitting}
                                 className="ui-button reader-primary h-12 flex-1 text-[15px] disabled:!bg-ui-raised disabled:!text-ui-faint">
-                            {allAnswered ? 'Submit' : 'Answer every question to submit'}
+                            {!allAnswered ? 'Answer every question to submit' : submitting ? 'Checking your summary…' : 'Submit'}
                         </button>
                     ) : (
-                        <button type="button" onClick={() => setStep(step + 1)} disabled={!answers[step]}
+                        <button type="button" onClick={() => { setReading(false); setStep(step + 1); }} disabled={onOrdering ? order.length < events.length : !answers[step]}
                                 className="ui-button reader-primary h-12 flex-1 text-[15px] disabled:!bg-ui-raised disabled:!text-ui-faint">
-                            {step === steps - 2 ? 'Next: summary' : 'Next'}
+                            Next
                         </button>
                     )}
                 </div>
